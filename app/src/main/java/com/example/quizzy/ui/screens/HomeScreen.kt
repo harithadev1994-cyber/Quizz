@@ -34,10 +34,12 @@ import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 
+// Application colours
 private val Pink = Color(0xFFFF4FA3)
 private val Green = Color(0xFF32CB83)
 private val DarkText = Color(0xFF273340)
 
+// Application background
 private val BackgroundGradient = Brush.verticalGradient(
     colors = listOf(
         Color(0xFFFFE2F0),
@@ -46,15 +48,21 @@ private val BackgroundGradient = Brush.verticalGradient(
     )
 )
 
+// ------------------------------------
+// MAIN HOME SCREEN
+// ------------------------------------
+
 @Composable
 fun HomeScreen(
     onSignOut: () -> Unit
 ) {
 
+    // Store the currently selected tab
     var selectedTab by rememberSaveable {
         mutableIntStateOf(0)
     }
 
+    // Control the profile dialog
     var showProfileDialog by rememberSaveable {
         mutableStateOf(false)
     }
@@ -71,6 +79,7 @@ fun HomeScreen(
 
     val emailVerified = currentUser?.isEmailVerified == true
 
+    // Snackbar for temporary messages
     val snackbarHostState = remember {
         SnackbarHostState()
     }
@@ -83,6 +92,7 @@ fun HomeScreen(
         }
     }
 
+    // Bottom navigation tabs
     val tabs = listOf(
         Triple("Home", Icons.Rounded.Home, 0),
         Triple("Categories", Icons.Rounded.Category, 1),
@@ -97,6 +107,7 @@ fun HomeScreen(
         },
 
         bottomBar = {
+
             NavigationBar(
                 containerColor = Color.White,
                 tonalElevation = 6.dp
@@ -114,6 +125,7 @@ fun HomeScreen(
                         },
 
                         icon = {
+
                             Icon(
                                 imageVector = tab.second,
                                 contentDescription = tab.first,
@@ -122,6 +134,7 @@ fun HomeScreen(
                         },
 
                         label = {
+
                             Text(
                                 text = tab.first,
                                 fontWeight =
@@ -148,24 +161,25 @@ fun HomeScreen(
 
     ) { innerPadding ->
 
+        // Display content based on selected tab
         when (selectedTab) {
 
+            // Home tab
             0 -> HomeContent(
                 modifier = Modifier.padding(innerPadding),
+
+                displayName = displayName,
 
                 onProfileClick = {
                     showProfileDialog = true
                 },
 
                 onStartQuiz = {
-                    showMessage("Quiz feature coming soon!")
-                },
-
-                onCategoryClick = { category ->
-                    showMessage("$category quiz coming soon!")
+                    selectedTab = 1
                 }
             )
 
+            // Categories tab
             1 -> CategoriesContent(
                 modifier = Modifier.padding(innerPadding),
 
@@ -174,13 +188,14 @@ fun HomeScreen(
                 }
             )
 
+            // Progress tab
             2 -> ProgressContent(
                 modifier = Modifier.padding(innerPadding)
             )
         }
     }
 
-    // Show Firebase account details
+    // Display Firebase account information
     if (showProfileDialog) {
 
         ProfileDialog(
@@ -207,9 +222,9 @@ fun HomeScreen(
 @Composable
 private fun HomeContent(
     modifier: Modifier = Modifier,
+    displayName: String,
     onProfileClick: () -> Unit,
-    onStartQuiz: () -> Unit,
-    onCategoryClick: (String) -> Unit
+    onStartQuiz: () -> Unit
 ) {
 
     Column(
@@ -223,7 +238,7 @@ private fun HomeContent(
 
         Spacer(Modifier.height(24.dp))
 
-        // Quizzy header and profile icon
+        // Application header
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -249,7 +264,7 @@ private fun HomeContent(
                 )
             }
 
-            // Profile button at the top right
+            // Profile icon
             IconButton(
                 onClick = onProfileClick,
                 modifier = Modifier.size(52.dp)
@@ -264,15 +279,37 @@ private fun HomeContent(
             }
         }
 
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(32.dp))
 
-        // Welcome card
+        // Personalised welcome message
+        Text(
+            text = "Welcome, $displayName!",
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+            color = DarkText,
+            modifier = Modifier.align(Alignment.Start)
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            text = "Let's learn something new today.",
+            fontSize = 15.sp,
+            color = Color.DarkGray,
+            modifier = Modifier.align(Alignment.Start)
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        // Start Quiz card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
+
             colors = CardDefaults.cardColors(
                 containerColor = Color.White
             ),
+
             elevation = CardDefaults.cardElevation(
                 defaultElevation = 5.dp
             )
@@ -281,6 +318,15 @@ private fun HomeContent(
             Column(
                 modifier = Modifier.padding(24.dp)
             ) {
+
+                Icon(
+                    imageVector = Icons.Rounded.Functions,
+                    contentDescription = null,
+                    tint = Pink,
+                    modifier = Modifier.size(48.dp)
+                )
+
+                Spacer(Modifier.height(16.dp))
 
                 Text(
                     text = "Ready for a challenge?",
@@ -300,14 +346,18 @@ private fun HomeContent(
 
                 Spacer(Modifier.height(24.dp))
 
+                // Open Categories tab
                 Button(
                     onClick = onStartQuiz,
+
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
+
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Green
                     ),
+
                     shape = RoundedCornerShape(16.dp)
                 ) {
 
@@ -323,8 +373,9 @@ private fun HomeContent(
 
         Spacer(Modifier.height(32.dp))
 
+        // How to Play section
         Text(
-            text = "Explore Categories",
+            text = "How to Play",
             fontSize = 23.sp,
             fontWeight = FontWeight.Bold,
             color = DarkText,
@@ -333,15 +384,86 @@ private fun HomeContent(
 
         Spacer(Modifier.height(16.dp))
 
-        QuizCategories(onCategoryClick)
+        val instructions = listOf(
+            "Choose a quiz category",
+            "Answer the questions",
+            "View your score and results"
+        )
+
+        instructions.forEachIndexed { index, instruction ->
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                // Step number
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .background(
+                            color = Color(0xFFFFE2F0),
+                            shape = RoundedCornerShape(12.dp)
+                        ),
+
+                    contentAlignment = Alignment.Center
+                ) {
+
+                    Text(
+                        text = "${index + 1}",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Pink
+                    )
+                }
+
+                Spacer(Modifier.width(16.dp))
+
+                Text(
+                    text = instruction,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = DarkText
+                )
+            }
+        }
 
         Spacer(Modifier.height(24.dp))
 
-        Text(
-            text = "Keep learning. Keep growing.",
-            fontSize = 13.sp,
-            color = Color.DarkGray
-        )
+        // Motivational card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+
+            colors = CardDefaults.cardColors(
+                containerColor = Color(0xFFE1FFF0)
+            )
+        ) {
+
+            Column(
+                modifier = Modifier.padding(20.dp)
+            ) {
+
+                Text(
+                    text = "Keep learning. Keep growing.",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DarkText
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    text = "Every quiz is an opportunity to improve your knowledge.",
+                    fontSize = 14.sp,
+                    color = Color.DarkGray,
+                    lineHeight = 21.sp
+                )
+            }
+        }
 
         Spacer(Modifier.height(24.dp))
     }
@@ -364,6 +486,7 @@ private fun ProfileDialog(
         onDismissRequest = onDismiss,
 
         icon = {
+
             Icon(
                 imageVector = Icons.Rounded.AccountCircle,
                 contentDescription = null,
@@ -373,6 +496,7 @@ private fun ProfileDialog(
         },
 
         title = {
+
             Text(
                 text = "My Account",
                 fontWeight = FontWeight.Bold,
@@ -381,6 +505,7 @@ private fun ProfileDialog(
         },
 
         text = {
+
             Column(
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -426,17 +551,21 @@ private fun ProfileDialog(
                             "Verified"
                         else
                             "Not Verified",
+
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (emailVerified)
-                        Green
-                    else
-                        DarkText
+
+                    color =
+                        if (emailVerified)
+                            Green
+                        else
+                            DarkText
                 )
             }
         },
 
         confirmButton = {
+
             TextButton(
                 onClick = onSignOut
             ) {
@@ -459,9 +588,11 @@ private fun ProfileDialog(
         },
 
         dismissButton = {
+
             TextButton(
                 onClick = onDismiss
             ) {
+
                 Text(
                     text = "Close",
                     color = Pink
@@ -511,6 +642,7 @@ private fun CategoriesContent(
 
         Spacer(Modifier.height(28.dp))
 
+        // Display quiz categories
         QuizCategories(onCategoryClick)
     }
 }
@@ -529,6 +661,7 @@ private fun ProgressContent(
             .fillMaxSize()
             .background(BackgroundGradient)
             .padding(24.dp),
+
         contentAlignment = Alignment.Center
     ) {
 
@@ -623,10 +756,13 @@ private fun CategoryCard(
             .clickable {
                 onCategoryClick(title)
             },
+
         shape = RoundedCornerShape(16.dp),
+
         colors = CardDefaults.cardColors(
             containerColor = Color.White.copy(alpha = 0.9f)
         ),
+
         elevation = CardDefaults.cardElevation(
             defaultElevation = 2.dp
         )
@@ -636,9 +772,11 @@ private fun CategoryCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(18.dp),
+
             verticalAlignment = Alignment.CenterVertically
         ) {
 
+            // Category icon
             Box(
                 modifier = Modifier
                     .size(46.dp)
@@ -646,6 +784,7 @@ private fun CategoryCard(
                         color = Color(0xFFFFE2F0),
                         shape = RoundedCornerShape(12.dp)
                     ),
+
                 contentAlignment = Alignment.Center
             ) {
 
@@ -659,6 +798,7 @@ private fun CategoryCard(
 
             Spacer(Modifier.width(16.dp))
 
+            // Category title
             Text(
                 text = title,
                 fontSize = 17.sp,
@@ -667,9 +807,9 @@ private fun CategoryCard(
                 modifier = Modifier.weight(1f)
             )
 
+            // Navigation arrow
             Icon(
-                imageVector =
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
                 tint = Pink,
                 modifier = Modifier.size(26.dp)
