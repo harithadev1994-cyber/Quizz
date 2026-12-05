@@ -2,7 +2,6 @@
 package com.example.quizzy.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,14 +10,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.Functions
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Logout
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,9 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
@@ -57,16 +50,6 @@ fun HomeScreen(
     onSignOut: () -> Unit
 ) {
 
-    // Store the currently selected tab
-    var selectedTab by rememberSaveable {
-        mutableIntStateOf(0)
-    }
-
-    // Control the profile dialog
-    var showProfileDialog by rememberSaveable {
-        mutableStateOf(false)
-    }
-
     // Get the signed-in Firebase user
     val currentUser = FirebaseAuth.getInstance().currentUser
 
@@ -78,6 +61,36 @@ fun HomeScreen(
         ?: "No email available"
 
     val emailVerified = currentUser?.isEmailVerified == true
+
+    HomeLayout(
+        displayName = displayName,
+        userEmail = userEmail,
+        emailVerified = emailVerified,
+        onSignOut = onSignOut
+    )
+}
+
+// ------------------------------------
+// HOME LAYOUT AND BOTTOM NAVIGATION
+// ------------------------------------
+
+@Composable
+private fun HomeLayout(
+    displayName: String,
+    userEmail: String,
+    emailVerified: Boolean,
+    onSignOut: () -> Unit
+) {
+
+    // Store the currently selected tab
+    var selectedTab by rememberSaveable {
+        mutableIntStateOf(0)
+    }
+
+    // Control the profile dialog
+    var showProfileDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
 
     // Snackbar for temporary messages
     val snackbarHostState = remember {
@@ -161,10 +174,10 @@ fun HomeScreen(
 
     ) { innerPadding ->
 
-        // Display content based on selected tab
+        // Display the selected screen
         when (selectedTab) {
 
-            // Home tab
+            // Home screen
             0 -> HomeContent(
                 modifier = Modifier.padding(innerPadding),
 
@@ -179,8 +192,8 @@ fun HomeScreen(
                 }
             )
 
-            // Categories tab
-            1 -> CategoriesContent(
+            // Separate Categories screen
+            1 -> CategoriesScreen(
                 modifier = Modifier.padding(innerPadding),
 
                 onCategoryClick = { category ->
@@ -188,8 +201,8 @@ fun HomeScreen(
                 }
             )
 
-            // Progress tab
-            2 -> ProgressContent(
+            // Separate Progress screen
+            2 -> ProgressScreen(
                 modifier = Modifier.padding(innerPadding)
             )
         }
@@ -216,7 +229,7 @@ fun HomeScreen(
 }
 
 // ------------------------------------
-// HOME TAB
+// HOME CONTENT
 // ------------------------------------
 
 @Composable
@@ -233,6 +246,7 @@ private fun HomeContent(
             .background(BackgroundGradient)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 20.dp),
+
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
@@ -346,7 +360,7 @@ private fun HomeContent(
 
                 Spacer(Modifier.height(24.dp))
 
-                // Open Categories tab
+                // Navigate to Categories screen
                 Button(
                     onClick = onStartQuiz,
 
@@ -606,214 +620,24 @@ private fun ProfileDialog(
 }
 
 // ------------------------------------
-// CATEGORIES TAB
+// JETPACK COMPOSE PREVIEW
 // ------------------------------------
 
+@Preview(
+    name = "Home Screen",
+    showBackground = true,
+    showSystemUi = true
+)
 @Composable
-private fun CategoriesContent(
-    modifier: Modifier = Modifier,
-    onCategoryClick: (String) -> Unit
-) {
+private fun HomeScreenPreview() {
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(BackgroundGradient)
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp)
-    ) {
+    MaterialTheme {
 
-        Spacer(Modifier.height(24.dp))
-
-        Text(
-            text = "Quiz Categories",
-            fontSize = 30.sp,
-            fontWeight = FontWeight.Bold,
-            color = Pink
+        HomeLayout(
+            displayName = "Quizzy Learner",
+            userEmail = "learner@example.com",
+            emailVerified = true,
+            onSignOut = {}
         )
-
-        Spacer(Modifier.height(12.dp))
-
-        Text(
-            text = "Choose a Computer Science topic to practise.",
-            fontSize = 16.sp,
-            color = DarkText
-        )
-
-        Spacer(Modifier.height(28.dp))
-
-        // Display quiz categories
-        QuizCategories(onCategoryClick)
-    }
-}
-
-// ------------------------------------
-// PROGRESS TAB
-// ------------------------------------
-
-@Composable
-private fun ProgressContent(
-    modifier: Modifier = Modifier
-) {
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(BackgroundGradient)
-            .padding(24.dp),
-
-        contentAlignment = Alignment.Center
-    ) {
-
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-
-            Icon(
-                imageVector = Icons.Rounded.BarChart,
-                contentDescription = null,
-                tint = Pink,
-                modifier = Modifier.size(60.dp)
-            )
-
-            Spacer(Modifier.height(20.dp))
-
-            Text(
-                text = "Your Progress",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = Pink
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            Text(
-                text = "Your quiz scores and achievements will appear here once the quiz feature is ready.",
-                fontSize = 16.sp,
-                color = DarkText,
-                textAlign = TextAlign.Center,
-                lineHeight = 24.sp
-            )
-        }
-    }
-}
-
-// ------------------------------------
-// CATEGORY LIST
-// ------------------------------------
-
-@Composable
-private fun QuizCategories(
-    onCategoryClick: (String) -> Unit
-) {
-
-    CategoryCard(
-        icon = Icons.Rounded.Code,
-        title = "Programming",
-        onCategoryClick = onCategoryClick
-    )
-
-    CategoryCard(
-        icon = Icons.Rounded.AccountTree,
-        title = "Data Structures",
-        onCategoryClick = onCategoryClick
-    )
-
-    CategoryCard(
-        icon = Icons.Rounded.Functions,
-        title = "Algorithms",
-        onCategoryClick = onCategoryClick
-    )
-
-    CategoryCard(
-        icon = Icons.Rounded.Storage,
-        title = "Databases",
-        onCategoryClick = onCategoryClick
-    )
-
-    CategoryCard(
-        icon = Icons.Rounded.Public,
-        title = "Networking",
-        onCategoryClick = onCategoryClick
-    )
-}
-
-// ------------------------------------
-// REUSABLE CATEGORY CARD
-// ------------------------------------
-
-@Composable
-private fun CategoryCard(
-    icon: ImageVector,
-    title: String,
-    onCategoryClick: (String) -> Unit
-) {
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 12.dp)
-            .clickable {
-                onCategoryClick(title)
-            },
-
-        shape = RoundedCornerShape(16.dp),
-
-        colors = CardDefaults.cardColors(
-            containerColor = Color.White.copy(alpha = 0.9f)
-        ),
-
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        )
-    ) {
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            // Category icon
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .background(
-                        color = Color(0xFFFFE2F0),
-                        shape = RoundedCornerShape(12.dp)
-                    ),
-
-                contentAlignment = Alignment.Center
-            ) {
-
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = Pink,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-
-            Spacer(Modifier.width(16.dp))
-
-            // Category title
-            Text(
-                text = title,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = DarkText,
-                modifier = Modifier.weight(1f)
-            )
-
-            // Navigation arrow
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = Pink,
-                modifier = Modifier.size(26.dp)
-            )
-        }
     }
 }

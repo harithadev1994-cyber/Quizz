@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import com.google.firebase.auth.FirebaseAuth
+import androidx.compose.ui.tooling.preview.Preview
 
 @Composable
 fun QuizzyNavigation() {

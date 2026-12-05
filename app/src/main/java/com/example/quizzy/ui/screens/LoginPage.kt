@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
+import androidx.compose.ui.tooling.preview.Preview
 
 @Composable
 fun LoginPage(
@@ -384,3 +385,5 @@ fun LoginPage(
         )
     }
 }
+
+
