@@ -1,6 +1,8 @@
 
 package com.example.quizzy.ui.screens
 
+import java.util.UUID
+
 sealed interface Routes {
 
     data object Splash : Routes
@@ -9,17 +11,17 @@ sealed interface Routes {
 
     data object Home : Routes
 
-    // Store selected category information
     data class Quiz(
         val categoryId: String,
         val categoryName: String
     ) : Routes
 
-    // Store completed quiz information
     data class Result(
         val categoryId: String,
         val categoryName: String,
         val score: Int,
-        val totalQuestions: Int
+        val totalQuestions: Int,
+        val attemptId: String = UUID.randomUUID().toString(),
+        val completedAt: Long = System.currentTimeMillis()
     ) : Routes
 }

@@ -1,7 +1,7 @@
 
 package com.example.quizzy.ui.screens
 
-import android.util.Log
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -59,31 +59,7 @@ fun HomeScreen(
     // DELETE THIS SECTION AFTER SUCCESSFUL UPLOAD
     // =========================================
 
-    LaunchedEffect(currentUser?.uid) {
 
-        if (currentUser != null) {
-
-            QuizDataUploader.uploadQuizData(
-
-                onSuccess = {
-
-                    Log.d(
-                        "Quizzy",
-                        "Quiz data uploaded successfully!"
-                    )
-                },
-
-                onFailure = { exception ->
-
-                    Log.e(
-                        "Quizzy",
-                        "Quiz data upload failed.",
-                        exception
-                    )
-                }
-            )
-        }
-    }
 
     // =========================================
     // END OF TEMPORARY UPLOAD CODE

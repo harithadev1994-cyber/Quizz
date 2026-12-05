@@ -166,6 +166,10 @@ fun QuizzyNavigation() {
 
                         totalQuestions = route.totalQuestions,
 
+                        attemptId = route.attemptId,
+
+                        completedAt = route.completedAt,
+
                         // Restart the same quiz
                         onRetry = {
 
