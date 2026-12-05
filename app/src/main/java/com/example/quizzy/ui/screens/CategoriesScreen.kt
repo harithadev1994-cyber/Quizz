@@ -60,7 +60,7 @@ private data class QuizCategory(
 @Composable
 fun CategoriesScreen(
     modifier: Modifier = Modifier,
-    onCategoryClick: (String) -> Unit
+    onCategoryClick: (String, String) -> Unit
 ) {
 
     // Firebase Firestore instance
@@ -112,7 +112,9 @@ fun CategoriesScreen(
                         val name = document.getString("name")
 
                         if (name.isNullOrBlank()) {
+
                             null
+
                         } else {
 
                             QuizCategory(
@@ -160,7 +162,7 @@ private fun CategoriesContent(
     isLoading: Boolean,
     errorMessage: String?,
     onRetry: () -> Unit,
-    onCategoryClick: (String) -> Unit
+    onCategoryClick: (String, String) -> Unit
 ) {
 
     Column(
@@ -194,7 +196,10 @@ private fun CategoriesContent(
 
         when {
 
-            // Loading state
+            // -------------------------
+            // LOADING STATE
+            // -------------------------
+
             isLoading -> {
 
                 Column(
@@ -220,7 +225,10 @@ private fun CategoriesContent(
                 }
             }
 
-            // Error state
+            // -------------------------
+            // ERROR STATE
+            // -------------------------
+
             errorMessage != null -> {
 
                 Column(
@@ -257,7 +265,10 @@ private fun CategoriesContent(
                 }
             }
 
-            // Empty database
+            // -------------------------
+            // EMPTY DATABASE STATE
+            // -------------------------
+
             categories.isEmpty() -> {
 
                 Column(
@@ -296,7 +307,10 @@ private fun CategoriesContent(
                 }
             }
 
-            // Display categories from Firestore
+            // -------------------------
+            // DISPLAY FIRESTORE CATEGORIES
+            // -------------------------
+
             else -> {
 
                 categories.forEach { category ->
@@ -306,7 +320,12 @@ private fun CategoriesContent(
                         title = category.name,
 
                         onClick = {
-                            onCategoryClick(category.name)
+
+                            // Pass category ID and name
+                            onCategoryClick(
+                                category.id,
+                                category.name
+                            )
                         }
                     )
                 }
@@ -437,18 +456,23 @@ private fun CategoriesScreenPreview() {
 
         CategoriesContent(
             categories = listOf(
+
                 QuizCategory(
                     "programming", "Programming", 1
                 ),
+
                 QuizCategory(
                     "data_structures", "Data Structures", 2
                 ),
+
                 QuizCategory(
                     "algorithms", "Algorithms", 3
                 ),
+
                 QuizCategory(
                     "databases", "Databases", 4
                 ),
+
                 QuizCategory(
                     "networking", "Networking", 5
                 )
@@ -457,7 +481,7 @@ private fun CategoriesScreenPreview() {
             isLoading = false,
             errorMessage = null,
             onRetry = {},
-            onCategoryClick = {}
+            onCategoryClick = { _, _ -> }
         )
     }
 }

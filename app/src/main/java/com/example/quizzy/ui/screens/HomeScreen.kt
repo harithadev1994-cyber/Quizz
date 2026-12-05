@@ -1,6 +1,7 @@
 
 package com.example.quizzy.ui.screens
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -25,7 +26,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
-import kotlinx.coroutines.launch
 
 // Application colours
 private val Pink = Color(0xFFFF4FA3)
@@ -47,11 +47,47 @@ private val BackgroundGradient = Brush.verticalGradient(
 
 @Composable
 fun HomeScreen(
+    onCategorySelected: (String, String) -> Unit,
     onSignOut: () -> Unit
 ) {
 
     // Get the signed-in Firebase user
     val currentUser = FirebaseAuth.getInstance().currentUser
+
+    // =========================================
+    // TEMPORARY FIRESTORE DATA UPLOAD
+    // DELETE THIS SECTION AFTER SUCCESSFUL UPLOAD
+    // =========================================
+
+    LaunchedEffect(currentUser?.uid) {
+
+        if (currentUser != null) {
+
+            QuizDataUploader.uploadQuizData(
+
+                onSuccess = {
+
+                    Log.d(
+                        "Quizzy",
+                        "Quiz data uploaded successfully!"
+                    )
+                },
+
+                onFailure = { exception ->
+
+                    Log.e(
+                        "Quizzy",
+                        "Quiz data upload failed.",
+                        exception
+                    )
+                }
+            )
+        }
+    }
+
+    // =========================================
+    // END OF TEMPORARY UPLOAD CODE
+    // =========================================
 
     val displayName = currentUser?.displayName
         ?.takeIf { it.isNotBlank() }
@@ -62,10 +98,12 @@ fun HomeScreen(
 
     val emailVerified = currentUser?.isEmailVerified == true
 
+    // Display the Home layout
     HomeLayout(
         displayName = displayName,
         userEmail = userEmail,
         emailVerified = emailVerified,
+        onCategorySelected = onCategorySelected,
         onSignOut = onSignOut
     )
 }
@@ -79,6 +117,7 @@ private fun HomeLayout(
     displayName: String,
     userEmail: String,
     emailVerified: Boolean,
+    onCategorySelected: (String, String) -> Unit,
     onSignOut: () -> Unit
 ) {
 
@@ -92,19 +131,6 @@ private fun HomeLayout(
         mutableStateOf(false)
     }
 
-    // Snackbar for temporary messages
-    val snackbarHostState = remember {
-        SnackbarHostState()
-    }
-
-    val scope = rememberCoroutineScope()
-
-    val showMessage: (String) -> Unit = { message ->
-        scope.launch {
-            snackbarHostState.showSnackbar(message)
-        }
-    }
-
     // Bottom navigation tabs
     val tabs = listOf(
         Triple("Home", Icons.Rounded.Home, 0),
@@ -114,10 +140,6 @@ private fun HomeLayout(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-
-        snackbarHost = {
-            SnackbarHost(snackbarHostState)
-        },
 
         bottomBar = {
 
@@ -150,6 +172,7 @@ private fun HomeLayout(
 
                             Text(
                                 text = tab.first,
+
                                 fontWeight =
                                     if (isSelected)
                                         FontWeight.SemiBold
@@ -177,7 +200,10 @@ private fun HomeLayout(
         // Display the selected screen
         when (selectedTab) {
 
-            // Home screen
+            // -------------------------
+            // HOME SCREEN
+            // -------------------------
+
             0 -> HomeContent(
                 modifier = Modifier.padding(innerPadding),
 
@@ -187,21 +213,34 @@ private fun HomeLayout(
                     showProfileDialog = true
                 },
 
+                // Open Categories tab
                 onStartQuiz = {
                     selectedTab = 1
                 }
             )
 
-            // Separate Categories screen
+            // -------------------------
+            // CATEGORIES SCREEN
+            // -------------------------
+
             1 -> CategoriesScreen(
                 modifier = Modifier.padding(innerPadding),
 
-                onCategoryClick = { category ->
-                    showMessage("$category quiz coming soon!")
+                onCategoryClick = {
+                        categoryId, categoryName ->
+
+                    // Pass selected category to navigation
+                    onCategorySelected(
+                        categoryId,
+                        categoryName
+                    )
                 }
             )
 
-            // Separate Progress screen
+            // -------------------------
+            // PROGRESS SCREEN
+            // -------------------------
+
             2 -> ProgressScreen(
                 modifier = Modifier.padding(innerPadding)
             )
@@ -318,6 +357,7 @@ private fun HomeContent(
         // Start Quiz card
         Card(
             modifier = Modifier.fillMaxWidth(),
+
             shape = RoundedCornerShape(24.dp),
 
             colors = CardDefaults.cardColors(
@@ -450,6 +490,7 @@ private fun HomeContent(
         // Motivational card
         Card(
             modifier = Modifier.fillMaxWidth(),
+
             shape = RoundedCornerShape(20.dp),
 
             colors = CardDefaults.cardColors(
@@ -637,6 +678,7 @@ private fun HomeScreenPreview() {
             displayName = "Quizzy Learner",
             userEmail = "learner@example.com",
             emailVerified = true,
+            onCategorySelected = { _, _ -> },
             onSignOut = {}
         )
     }

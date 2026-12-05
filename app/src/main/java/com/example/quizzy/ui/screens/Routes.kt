@@ -1,7 +1,6 @@
 
 package com.example.quizzy.ui.screens
 
-// Defines the destinations available in Quizzy
 sealed interface Routes {
 
     data object Splash : Routes
@@ -10,7 +9,17 @@ sealed interface Routes {
 
     data object Home : Routes
 
-    data object Quiz : Routes
+    // Store selected category information
+    data class Quiz(
+        val categoryId: String,
+        val categoryName: String
+    ) : Routes
 
-    data object Result : Routes
+    // Store completed quiz information
+    data class Result(
+        val categoryId: String,
+        val categoryName: String,
+        val score: Int,
+        val totalQuestions: Int
+    ) : Routes
 }

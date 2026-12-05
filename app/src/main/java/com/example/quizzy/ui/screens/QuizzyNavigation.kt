@@ -1,14 +1,12 @@
 
 package com.example.quizzy.ui.screens
 
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import com.google.firebase.auth.FirebaseAuth
-import androidx.compose.ui.tooling.preview.Preview
 
 @Composable
 fun QuizzyNavigation() {
@@ -47,18 +45,15 @@ fun QuizzyNavigation() {
                     SplashScreen(
                         onFinished = {
 
-                            // Remove Splash from navigation history
                             backStack.clear()
 
                             // Check existing Firebase session
                             if (auth.currentUser != null) {
 
-                                // User already signed in
                                 backStack.add(Routes.Home)
 
                             } else {
 
-                                // User needs to sign in
                                 backStack.add(Routes.Login)
                             }
                         }
@@ -74,10 +69,8 @@ fun QuizzyNavigation() {
                     LoginPage(
                         onLoginSuccess = {
 
-                            // Login successfully verified by Firebase
                             backStack.clear()
 
-                            // Navigate to Home screen
                             backStack.add(Routes.Home)
                         }
                     )
@@ -90,15 +83,26 @@ fun QuizzyNavigation() {
                 Routes.Home -> NavEntry(route) {
 
                     HomeScreen(
+
+                        // Navigate to selected quiz
+                        onCategorySelected = {
+                                categoryId, categoryName ->
+
+                            backStack.add(
+                                Routes.Quiz(
+                                    categoryId = categoryId,
+                                    categoryName = categoryName
+                                )
+                            )
+                        },
+
+                        // Sign out from Firebase
                         onSignOut = {
 
-                            // Sign out from Firebase
                             auth.signOut()
 
-                            // Clear navigation history
                             backStack.clear()
 
-                            // Return to Login screen
                             backStack.add(Routes.Login)
                         }
                     )
@@ -108,10 +112,43 @@ fun QuizzyNavigation() {
                 // QUIZ SCREEN
                 // -------------------------
 
-                Routes.Quiz -> NavEntry(route) {
+                is Routes.Quiz -> NavEntry(route) {
 
-                    Text(
-                        text = "Quiz Screen Coming Soon"
+                    QuizzScreen(
+
+                        categoryId = route.categoryId,
+
+                        categoryName = route.categoryName,
+
+                        // Return to previous screen
+                        onBack = {
+
+                            if (backStack.size > 1) {
+                                backStack.removeAt(
+                                    backStack.lastIndex
+                                )
+                            }
+                        },
+
+                        // Navigate to Result Screen
+                        onQuizCompleted = {
+                                score, totalQuestions ->
+
+                            // Remove completed quiz
+                            backStack.removeAt(
+                                backStack.lastIndex
+                            )
+
+                            // Open Result Screen
+                            backStack.add(
+                                Routes.Result(
+                                    categoryId = route.categoryId,
+                                    categoryName = route.categoryName,
+                                    score = score,
+                                    totalQuestions = totalQuestions
+                                )
+                            )
+                        }
                     )
                 }
 
@@ -119,10 +156,38 @@ fun QuizzyNavigation() {
                 // RESULT SCREEN
                 // -------------------------
 
-                Routes.Result -> NavEntry(route) {
+                is Routes.Result -> NavEntry(route) {
 
-                    Text(
-                        text = "Result Screen Coming Soon"
+                    ResultScreen(
+
+                        category = route.categoryName,
+
+                        score = route.score,
+
+                        totalQuestions = route.totalQuestions,
+
+                        // Restart the same quiz
+                        onRetry = {
+
+                            backStack.removeAt(
+                                backStack.lastIndex
+                            )
+
+                            backStack.add(
+                                Routes.Quiz(
+                                    categoryId = route.categoryId,
+                                    categoryName = route.categoryName
+                                )
+                            )
+                        },
+
+                        // Return to Home Screen
+                        onHome = {
+
+                            backStack.clear()
+
+                            backStack.add(Routes.Home)
+                        }
                     )
                 }
             }
