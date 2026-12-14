@@ -1,6 +1,7 @@
 
 package com.example.quizzy.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +28,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 private val Pink = Color(0xFFFF4FA3)
 private val Green = Color(0xFF32CB83)
 private val DarkText = Color(0xFF273340)
+private val Red = Color(0xFFD32F2F)
 
 // Background gradient
 private val BackgroundGradient = Brush.verticalGradient(
@@ -123,6 +125,7 @@ fun QuizzScreen(
                             // Validate Firestore question data
                             if (
                                 question.isNullOrBlank() ||
+                                rawOptions == null ||
                                 options == null ||
                                 rawOptions.size != 4 ||
                                 options.size != 4 ||
@@ -155,6 +158,7 @@ fun QuizzScreen(
                     errorMessage = null
                 }
             }
+
             .addOnFailureListener {
 
                 if (isActive) {
@@ -226,6 +230,47 @@ private fun QuizContent(
         mutableStateOf(false)
     }
 
+    // ------------------------------------
+    // BACK BUTTON AND EXIT CONFIRMATION
+    // ------------------------------------
+
+    // Control the exit confirmation dialog
+    var showExitDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    // Check whether the user has started answering
+    val hasQuizProgress = !quizCompleted &&
+            (
+                    currentQuestionIndex > 0 ||
+                            selectedAnswer >= 0
+                    )
+
+    // Handle back navigation
+    val requestBack: () -> Unit = {
+
+        if (hasQuizProgress) {
+
+            // Ask before leaving an unfinished quiz
+            showExitDialog = true
+
+        } else {
+
+            // Return directly if no progress exists
+            onBack()
+        }
+    }
+
+    // Handle Android system Back button and gesture
+    BackHandler(enabled = !quizCompleted) {
+
+        requestBack()
+    }
+
+    // ------------------------------------
+    // QUIZ CONTENT
+    // ------------------------------------
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -243,8 +288,9 @@ private fun QuizContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
 
+            // Back arrow
             IconButton(
-                onClick = onBack
+                onClick = requestBack
             ) {
 
                 Icon(
@@ -391,7 +437,7 @@ private fun QuizContent(
                     Spacer(Modifier.height(24.dp))
 
                     Button(
-                        onClick = onBack,
+                        onClick = requestBack,
 
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Green
@@ -571,8 +617,11 @@ private fun QuizContent(
                                     selectedAnswer ==
                                     currentQuestion.correctAnswer
                                 ) {
+
                                     score + 1
+
                                 } else {
+
                                     score
                                 }
 
@@ -619,8 +668,11 @@ private fun QuizContent(
 
                     Text(
                         text = if (isLastQuestion) {
+
                             "Finish Quiz"
+
                         } else {
+
                             "Next Question"
                         },
 
@@ -634,6 +686,113 @@ private fun QuizContent(
 
         Spacer(Modifier.height(24.dp))
     }
+
+    // ------------------------------------
+    // DISPLAY EXIT CONFIRMATION DIALOG
+    // ------------------------------------
+
+    if (showExitDialog) {
+
+        QuizExitDialog(
+
+            onContinue = {
+
+                // Close dialog and continue the quiz
+                showExitDialog = false
+            },
+
+            onLeave = {
+
+                // Close dialog and leave the quiz
+                showExitDialog = false
+
+                onBack()
+            }
+        )
+    }
+}
+
+// ------------------------------------
+// QUIZ EXIT CONFIRMATION DIALOG
+// ------------------------------------
+
+@Composable
+private fun QuizExitDialog(
+    onContinue: () -> Unit,
+    onLeave: () -> Unit
+) {
+
+    AlertDialog(
+
+        // Pressing outside or Back closes the dialog
+        onDismissRequest = onContinue,
+
+        icon = {
+
+            Icon(
+                imageVector =
+                    Icons.AutoMirrored.Filled.ArrowBack,
+
+                contentDescription = null,
+                tint = Pink,
+                modifier = Modifier.size(36.dp)
+            )
+        },
+
+        title = {
+
+            Text(
+                text = "Leave Quiz?",
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Bold,
+                color = DarkText
+            )
+        },
+
+        text = {
+
+            Text(
+                text = "Are you sure you want to leave? Your current quiz progress will be lost.",
+                fontSize = 16.sp,
+                color = DarkText,
+                lineHeight = 24.sp
+            )
+        },
+
+        // Leave the quiz
+        confirmButton = {
+
+            TextButton(
+                onClick = onLeave
+            ) {
+
+                Text(
+                    text = "Leave Quiz",
+                    color = Red,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+
+        // Continue answering questions
+        dismissButton = {
+
+            TextButton(
+                onClick = onContinue
+            ) {
+
+                Text(
+                    text = "Continue Quiz",
+                    color = Green,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+
+        shape = RoundedCornerShape(24.dp),
+
+        containerColor = Color.White
+    )
 }
 
 // ------------------------------------
@@ -662,8 +821,11 @@ private fun AnswerOptionCard(
         colors = CardDefaults.cardColors(
             containerColor =
                 if (isSelected) {
+
                     Color(0xFFFFE2F0)
+
                 } else {
+
                     Color.White
                 }
         ),
@@ -672,8 +834,11 @@ private fun AnswerOptionCard(
             width = if (isSelected) 2.dp else 1.dp,
 
             color = if (isSelected) {
+
                 Pink
+
             } else {
+
                 Color(0xFFE5E5E5)
             }
         ),
@@ -697,8 +862,11 @@ private fun AnswerOptionCard(
                     .size(38.dp)
                     .background(
                         color = if (isSelected) {
+
                             Pink
+
                         } else {
+
                             Color(0xFFF2F2F2)
                         },
 
@@ -714,8 +882,11 @@ private fun AnswerOptionCard(
                     fontWeight = FontWeight.Bold,
 
                     color = if (isSelected) {
+
                         Color.White
+
                     } else {
+
                         DarkText
                     }
                 )
@@ -804,6 +975,26 @@ private fun QuizzScreenPreview() {
             onRetry = {},
             onBack = {},
             onQuizCompleted = { _, _ -> }
+        )
+    }
+}
+
+// ------------------------------------
+// EXIT CONFIRMATION DIALOG PREVIEW
+// ------------------------------------
+
+@Preview(
+    name = "Quiz Exit Confirmation",
+    showBackground = true
+)
+@Composable
+private fun QuizExitDialogPreview() {
+
+    MaterialTheme {
+
+        QuizExitDialog(
+            onContinue = {},
+            onLeave = {}
         )
     }
 }
