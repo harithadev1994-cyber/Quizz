@@ -123,7 +123,11 @@ fun QuizzyNavigation() {
                         // Return to previous screen
                         onBack = {
 
-                            if (backStack.size > 1) {
+                            if (
+                                backStack.size > 1 &&
+                                backStack.lastOrNull() == route
+                            ) {
+
                                 backStack.removeAt(
                                     backStack.lastIndex
                                 )
@@ -132,22 +136,35 @@ fun QuizzyNavigation() {
 
                         // Navigate to Result Screen
                         onQuizCompleted = {
-                                score, totalQuestions ->
+                                score,
+                                totalQuestions,
+                                answerReviews ->
 
-                            // Remove completed quiz
-                            backStack.removeAt(
-                                backStack.lastIndex
-                            )
+                            // Ensure the quiz is the current screen
+                            if (
+                                backStack.lastOrNull() == route
+                            ) {
 
-                            // Open Result Screen
-                            backStack.add(
-                                Routes.Result(
-                                    categoryId = route.categoryId,
-                                    categoryName = route.categoryName,
-                                    score = score,
-                                    totalQuestions = totalQuestions
-                                )
-                            )
+                                // Replace completed quiz with result
+                                backStack[backStack.lastIndex] =
+                                    Routes.Result(
+
+                                        categoryId =
+                                            route.categoryId,
+
+                                        categoryName =
+                                            route.categoryName,
+
+                                        score = score,
+
+                                        totalQuestions =
+                                            totalQuestions,
+
+                                        // Pass complete answer history
+                                        answerReviews =
+                                            answerReviews
+                                    )
+                            }
                         }
                     )
                 }
@@ -170,19 +187,27 @@ fun QuizzyNavigation() {
 
                         completedAt = route.completedAt,
 
+                        // Pass individual answers to Result Screen
+                        answerReviews = route.answerReviews,
+
                         // Restart the same quiz
                         onRetry = {
 
-                            backStack.removeAt(
-                                backStack.lastIndex
-                            )
+                            if (
+                                backStack.lastOrNull() == route
+                            ) {
 
-                            backStack.add(
-                                Routes.Quiz(
-                                    categoryId = route.categoryId,
-                                    categoryName = route.categoryName
-                                )
-                            )
+                                // Replace result with a new quiz
+                                backStack[backStack.lastIndex] =
+                                    Routes.Quiz(
+
+                                        categoryId =
+                                            route.categoryId,
+
+                                        categoryName =
+                                            route.categoryName
+                                    )
+                            }
                         },
 
                         // Return to Home Screen

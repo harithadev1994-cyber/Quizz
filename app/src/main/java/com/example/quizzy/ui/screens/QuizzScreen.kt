@@ -63,7 +63,11 @@ fun QuizzScreen(
     categoryId: String,
     categoryName: String,
     onBack: () -> Unit,
-    onQuizCompleted: (Int, Int) -> Unit
+    onQuizCompleted: (
+        Int,
+        Int,
+        List<QuizAnswerReview>
+    ) -> Unit
 ) {
 
     // Firebase Firestore instance
@@ -95,8 +99,7 @@ fun QuizzScreen(
     // RANDOM QUESTION ORDER
     // ------------------------------------
 
-    // Create a random seed for each quiz attempt
-    // Preserve the seed during screen recreation
+    // Preserve the random seed during screen recreation
     val randomSeed = rememberSaveable(
         categoryId,
         retryCount
@@ -116,6 +119,7 @@ fun QuizzScreen(
         db.collection("questions")
             .whereEqualTo("categoryId", categoryId)
             .get()
+
             .addOnSuccessListener { snapshot ->
 
                 if (isActive) {
@@ -170,7 +174,7 @@ fun QuizzScreen(
                                 .thenBy { it.id }
                         )
 
-                        // Randomise the question order
+                        // Randomise questions
                         .shuffled(Random(randomSeed))
 
                     isLoading = false
@@ -209,6 +213,7 @@ fun QuizzScreen(
             },
 
             onBack = onBack,
+
             onQuizCompleted = onQuizCompleted
         )
     }
@@ -226,17 +231,19 @@ private fun QuizContent(
     errorMessage: String?,
     onRetry: () -> Unit,
     onBack: () -> Unit,
-    onQuizCompleted: (Int, Int) -> Unit
+    onQuizCompleted: (
+        Int,
+        Int,
+        List<QuizAnswerReview>
+    ) -> Unit
 ) {
 
     // ------------------------------------
     // MOBILE FEATURE - HAPTIC FEEDBACK
     // ------------------------------------
 
-    // Access the current Android View
     val view = LocalView.current
 
-    // Provide short vibration feedback
     val playHapticFeedback: () -> Unit = {
 
         view.performHapticFeedback(
@@ -246,19 +253,18 @@ private fun QuizContent(
         Unit
     }
 
+    // ------------------------------------
+    // QUIZ STATE
+    // ------------------------------------
+
     // Current question position
     var currentQuestionIndex by rememberSaveable {
         mutableIntStateOf(0)
     }
 
-    // Selected answer
+    // Currently selected answer
     var selectedAnswer by rememberSaveable {
         mutableIntStateOf(-1)
-    }
-
-    // Number of correct answers
-    var score by rememberSaveable {
-        mutableIntStateOf(0)
     }
 
     // Prevent duplicate quiz submission
@@ -267,18 +273,61 @@ private fun QuizContent(
     }
 
     // ------------------------------------
+    // ANSWER HISTORY
+    // ------------------------------------
+
+    // Store the selected answer index for each submitted question
+    // IntArray can be preserved using rememberSaveable
+    var submittedAnswers by rememberSaveable {
+        mutableStateOf(intArrayOf())
+    }
+
+    // Store the question IDs for the current attempt
+    var savedQuestionIds by rememberSaveable {
+        mutableStateOf(arrayListOf<String>())
+    }
+
+    // Detect changes to the question bank during recreation
+    val currentQuestionIds = remember(questions) {
+        questions.map { it.id }
+    }
+
+    val questionBankChanged =
+        savedQuestionIds.isNotEmpty() &&
+                questions.isNotEmpty() &&
+                savedQuestionIds != currentQuestionIds
+
+    // Validate previously submitted answers
+    val invalidAnswerHistory =
+        submittedAnswers.size != currentQuestionIndex ||
+                submittedAnswers.any { it !in 0..3 }
+
+    // Remember the question order once loaded
+    LaunchedEffect(questions) {
+
+        if (
+            questions.isNotEmpty() &&
+            savedQuestionIds.isEmpty()
+        ) {
+
+            savedQuestionIds =
+                ArrayList(currentQuestionIds)
+        }
+    }
+
+    // ------------------------------------
     // BACK BUTTON AND EXIT CONFIRMATION
     // ------------------------------------
 
-    // Control the exit confirmation dialog
     var showExitDialog by rememberSaveable {
         mutableStateOf(false)
     }
 
-    // Check whether the user has started answering
+    // Check whether the user has started the quiz
     val hasQuizProgress = !quizCompleted &&
             (
-                    currentQuestionIndex > 0 ||
+                    submittedAnswers.isNotEmpty() ||
+                            currentQuestionIndex > 0 ||
                             selectedAnswer >= 0
                     )
 
@@ -287,17 +336,15 @@ private fun QuizContent(
 
         if (hasQuizProgress) {
 
-            // Ask before leaving an unfinished quiz
             showExitDialog = true
 
         } else {
 
-            // Return directly if no progress exists
             onBack()
         }
     }
 
-    // Handle Android system Back button and gesture
+    // Handle Android system Back button
     BackHandler(enabled = !quizCompleted) {
 
         requestBack()
@@ -332,6 +379,7 @@ private fun QuizContent(
                 Icon(
                     imageVector =
                         Icons.AutoMirrored.Filled.ArrowBack,
+
                     contentDescription = "Go back",
                     tint = Pink,
                     modifier = Modifier.size(28.dp)
@@ -492,19 +540,30 @@ private fun QuizContent(
             // INVALID QUIZ STATE
             // -------------------------
 
-            currentQuestionIndex !in questions.indices -> {
+            questionBankChanged ||
+                    currentQuestionIndex !in questions.indices ||
+                    (!quizCompleted && invalidAnswerHistory) -> {
 
                 Text(
-                    text = "The questions have changed. Please restart the quiz.",
+                    text = "The quiz questions or saved progress have changed. Please restart the quiz.",
+                    fontSize = 16.sp,
                     color = DarkText
                 )
 
                 Spacer(Modifier.height(16.dp))
 
                 Button(
-                    onClick = onRetry
+                    onClick = onRetry,
+
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Green
+                    )
                 ) {
-                    Text("Restart Quiz")
+
+                    Text(
+                        text = "Restart Quiz",
+                        color = Color.White
+                    )
                 }
             }
 
@@ -624,16 +683,22 @@ private fun QuizContent(
                     AnswerOptionCard(
                         optionNumber = index,
                         optionText = option,
-                        isSelected = selectedAnswer == index,
+
+                        isSelected =
+                            selectedAnswer == index,
+
                         enabled = !quizCompleted,
 
                         onClick = {
 
-                            if (selectedAnswer != index) {
+                            if (
+                                !quizCompleted &&
+                                selectedAnswer != index
+                            ) {
 
                                 selectedAnswer = index
 
-                                // Vibrate when selecting an answer
+                                // Vibration feedback
                                 playHapticFeedback()
                             }
                         }
@@ -644,12 +709,17 @@ private fun QuizContent(
 
                 Spacer(Modifier.height(24.dp))
 
-                // Next question or finish quiz
+                // ------------------------------------
+                // NEXT QUESTION OR FINISH QUIZ
+                // ------------------------------------
+
                 Button(
                     onClick = {
 
                         if (
                             !quizCompleted &&
+                            submittedAnswers.size ==
+                            currentQuestionIndex &&
                             selectedAnswer in
                             currentQuestion.options.indices
                         ) {
@@ -657,35 +727,65 @@ private fun QuizContent(
                             // Mobile haptic feedback
                             playHapticFeedback()
 
-                            // Check whether answer is correct
-                            val updatedScore =
-                                if (
-                                    selectedAnswer ==
-                                    currentQuestion.correctAnswer
-                                ) {
+                            // Record the selected answer
+                            val updatedAnswers =
+                                submittedAnswers + selectedAnswer
 
-                                    score + 1
-
-                                } else {
-
-                                    score
-                                }
-
-                            score = updatedScore
+                            submittedAnswers = updatedAnswers
 
                             if (isLastQuestion) {
 
-                                // Finish quiz and pass result
+                                // Prevent duplicate submission
                                 quizCompleted = true
 
+                                // ------------------------------------
+                                // CREATE ANSWER REVIEW
+                                // ------------------------------------
+
+                                val answerReviews =
+                                    questions.mapIndexed {
+                                            index, question ->
+
+                                        val selectedIndex =
+                                            updatedAnswers[index]
+
+                                        QuizAnswerReview(
+
+                                            question =
+                                                question.question,
+
+                                            selectedAnswer =
+                                                question.options[
+                                                    selectedIndex
+                                                ],
+
+                                            correctAnswer =
+                                                question.options[
+                                                    question.correctAnswer
+                                                ],
+
+                                            isCorrect =
+                                                selectedIndex ==
+                                                        question.correctAnswer
+                                        )
+                                    }
+
+                                // Calculate the final score
+                                val finalScore =
+                                    answerReviews.count {
+                                        it.isCorrect
+                                    }
+
+                                // Pass score and answer history
                                 onQuizCompleted(
-                                    updatedScore,
-                                    totalQuestions
+                                    finalScore,
+                                    totalQuestions,
+                                    answerReviews
                                 )
 
                             } else {
 
-                                // Move to next question
+                                // Move to the next question
                                 currentQuestionIndex++
 
                                 // Reset selected answer
@@ -707,6 +807,7 @@ private fun QuizContent(
 
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Green,
+
                         disabledContainerColor =
                             Color(0xFFD5D5D5)
                     )
@@ -734,7 +835,7 @@ private fun QuizContent(
     }
 
     // ------------------------------------
-    // DISPLAY EXIT CONFIRMATION DIALOG
+    // EXIT CONFIRMATION DIALOG
     // ------------------------------------
 
     if (showExitDialog) {
@@ -743,13 +844,13 @@ private fun QuizContent(
 
             onContinue = {
 
-                // Close dialog and continue the quiz
+                // Close dialog and continue quiz
                 showExitDialog = false
             },
 
             onLeave = {
 
-                // Close dialog and leave the quiz
+                // Close dialog and leave quiz
                 showExitDialog = false
 
                 onBack()
@@ -770,7 +871,6 @@ private fun QuizExitDialog(
 
     AlertDialog(
 
-        // Pressing outside or Back closes the dialog
         onDismissRequest = onContinue,
 
         icon = {
@@ -805,7 +905,6 @@ private fun QuizExitDialog(
             )
         },
 
-        // Leave the quiz
         confirmButton = {
 
             TextButton(
@@ -820,7 +919,6 @@ private fun QuizExitDialog(
             }
         },
 
-        // Continue answering questions
         dismissButton = {
 
             TextButton(
@@ -854,7 +952,8 @@ private fun AnswerOptionCard(
     onClick: () -> Unit
 ) {
 
-    val optionLetter = ('A' + optionNumber).toString()
+    val optionLetter =
+        ('A' + optionNumber).toString()
 
     Card(
         onClick = onClick,
@@ -907,6 +1006,7 @@ private fun AnswerOptionCard(
                 modifier = Modifier
                     .size(38.dp)
                     .background(
+
                         color = if (isSelected) {
 
                             Pink
@@ -985,6 +1085,7 @@ private fun QuizzScreenPreview() {
 
                 QuizQuestion(
                     id = "preview_1",
+
                     question =
                         "Which keyword is used to define a function in Python?",
 
@@ -1001,6 +1102,7 @@ private fun QuizzScreenPreview() {
 
                 QuizQuestion(
                     id = "preview_2",
+
                     question =
                         "Which data type represents True or False?",
 
@@ -1020,7 +1122,8 @@ private fun QuizzScreenPreview() {
             errorMessage = null,
             onRetry = {},
             onBack = {},
-            onQuizCompleted = { _, _ -> }
+
+            onQuizCompleted = { _, _, _ -> }
         )
     }
 }

@@ -9,8 +9,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Assignment
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -31,6 +35,7 @@ private val Pink = Color(0xFFFF4FA3)
 private val Green = Color(0xFF32CB83)
 private val Red = Color(0xFFD32F2F)
 private val DarkText = Color(0xFF273340)
+private val DarkGreen = Color(0xFF218B58)
 
 // Background gradient
 private val BackgroundGradient = Brush.verticalGradient(
@@ -39,6 +44,17 @@ private val BackgroundGradient = Brush.verticalGradient(
         Color(0xFFF9F5FA),
         Color(0xFFE1FFF0)
     )
+)
+
+// ------------------------------------
+// ANSWER REVIEW DATA MODEL
+// ------------------------------------
+
+data class QuizAnswerReview(
+    val question: String,
+    val selectedAnswer: String,
+    val correctAnswer: String,
+    val isCorrect: Boolean
 )
 
 // ------------------------------------
@@ -53,7 +69,8 @@ fun ResultScreen(
     attemptId: String,
     completedAt: Long,
     onRetry: () -> Unit,
-    onHome: () -> Unit
+    onHome: () -> Unit,
+    answerReviews: List<QuizAnswerReview> = emptyList()
 ) {
 
     // Firebase Firestore instance
@@ -65,19 +82,19 @@ fun ResultScreen(
     val userId = FirebaseAuth.getInstance().currentUser?.uid
 
     // Result saving states
-    var isSaving by remember(attemptId) {
+    var isSaving by remember(attemptId, userId) {
         mutableStateOf(true)
     }
 
-    var isSaved by remember(attemptId) {
+    var isSaved by remember(attemptId, userId) {
         mutableStateOf(false)
     }
 
-    var errorMessage by remember(attemptId) {
+    var errorMessage by remember(attemptId, userId) {
         mutableStateOf<String?>(null)
     }
 
-    var retryCount by remember(attemptId) {
+    var retryCount by remember(attemptId, userId) {
         mutableIntStateOf(0)
     }
 
@@ -98,10 +115,12 @@ fun ResultScreen(
         } else if (
             totalQuestions <= 0 ||
             score < 0 ||
-            score > totalQuestions
+            score > totalQuestions ||
+            category.isBlank()
         ) {
 
             isSaving = false
+
             errorMessage = "Invalid quiz result."
 
         } else {
@@ -117,7 +136,7 @@ fun ResultScreen(
                 )
             )
 
-            // Save the result using a unique document ID
+            // Save using the unique attempt ID
             db.collection("results")
                 .document(attemptId)
                 .set(result)
@@ -156,6 +175,7 @@ fun ResultScreen(
         category = category,
         score = score,
         totalQuestions = totalQuestions,
+        answerReviews = answerReviews,
         isSaving = isSaving,
         isSaved = isSaved,
         errorMessage = errorMessage,
@@ -178,6 +198,7 @@ private fun ResultContent(
     category: String,
     score: Int,
     totalQuestions: Int,
+    answerReviews: List<QuizAnswerReview>,
     isSaving: Boolean,
     isSaved: Boolean,
     errorMessage: String?,
@@ -191,11 +212,33 @@ private fun ResultContent(
 
     // Calculate percentage
     val percentage = if (totalQuestions > 0) {
+
         (score.toDouble() / totalQuestions * 100)
             .roundToInt()
+
     } else {
+
         0
     }
+
+    // Control the answer review section
+    var showAnswerReview by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    // Control incorrect answer filter
+    var showIncorrectOnly by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    // Filter answers while preserving question numbers
+    val filteredAnswers = answerReviews
+        .withIndex()
+        .filter { indexedAnswer ->
+
+            !showIncorrectOnly ||
+                    !indexedAnswer.value.isCorrect
+        }
 
     // Performance message
     val message = when {
@@ -245,9 +288,13 @@ private fun ResultContent(
 
         Spacer(Modifier.height(28.dp))
 
-        // Score card
+        // ------------------------------------
+        // SCORE CARD
+        // ------------------------------------
+
         Card(
             modifier = Modifier.fillMaxWidth(),
+
             shape = RoundedCornerShape(24.dp),
 
             colors = CardDefaults.cardColors(
@@ -280,13 +327,13 @@ private fun ResultContent(
                 // Circular score indicator
                 Box(
                     modifier = Modifier.size(150.dp),
-
                     contentAlignment = Alignment.Center
                 ) {
 
                     CircularProgressIndicator(
                         progress = {
-                            percentage / 100f
+                            (percentage / 100f)
+                                .coerceIn(0f, 1f)
                         },
 
                         modifier = Modifier.fillMaxSize(),
@@ -311,7 +358,7 @@ private fun ResultContent(
                             text = "$percentage%",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Green
+                            color = DarkGreen
                         )
                     }
                 }
@@ -338,7 +385,10 @@ private fun ResultContent(
 
         Spacer(Modifier.height(24.dp))
 
-        // Correct and incorrect answer summary
+        // ------------------------------------
+        // CORRECT AND INCORRECT SUMMARY
+        // ------------------------------------
+
         Row(
             modifier = Modifier.fillMaxWidth(),
 
@@ -349,7 +399,7 @@ private fun ResultContent(
             ResultSummaryCard(
                 title = "Correct",
                 value = score,
-                valueColor = Green,
+                valueColor = DarkGreen,
                 modifier = Modifier.weight(1f)
             )
 
@@ -369,6 +419,7 @@ private fun ResultContent(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
+
             shape = RoundedCornerShape(16.dp),
 
             colors = CardDefaults.cardColors(
@@ -408,11 +459,21 @@ private fun ResultContent(
                     // Result saved successfully
                     isSaved -> {
 
+                        Icon(
+                            imageVector =
+                                Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = Green,
+                            modifier = Modifier.size(30.dp)
+                        )
+
+                        Spacer(Modifier.height(8.dp))
+
                         Text(
                             text = "Result saved successfully!",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Green
+                            color = DarkGreen
                         )
 
                         Spacer(Modifier.height(6.dp))
@@ -454,7 +515,211 @@ private fun ResultContent(
 
         Spacer(Modifier.height(24.dp))
 
-        // Retry quiz button
+        // ------------------------------------
+        // ANSWER REVIEW BUTTON
+        // ------------------------------------
+
+        if (answerReviews.isNotEmpty()) {
+
+            Button(
+                onClick = {
+
+                    showAnswerReview = !showAnswerReview
+                },
+
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+
+                shape = RoundedCornerShape(16.dp),
+
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Pink
+                )
+            ) {
+
+                Icon(
+                    imageVector = Icons.Rounded.Assignment,
+                    contentDescription = null,
+                    tint = Color.White
+                )
+
+                Spacer(Modifier.width(10.dp))
+
+                Text(
+                    text = if (showAnswerReview) {
+                        "Hide Answer Review"
+                    } else {
+                        "Review Answers"
+                    },
+
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+        }
+
+        // ------------------------------------
+        // ANSWER REVIEW SECTION
+        // ------------------------------------
+
+        if (
+            showAnswerReview &&
+            answerReviews.isNotEmpty()
+        ) {
+
+            Text(
+                text = "Answer Review",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = DarkText,
+                modifier = Modifier.align(
+                    Alignment.Start
+                )
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            Text(
+                text = "Review your answers and learn from your mistakes.",
+                fontSize = 14.sp,
+                color = Color.DarkGray,
+                modifier = Modifier.align(
+                    Alignment.Start
+                )
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            // Answer filter
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+
+                horizontalArrangement =
+                    Arrangement.spacedBy(10.dp)
+            ) {
+
+                FilterChip(
+                    selected = !showIncorrectOnly,
+
+                    onClick = {
+                        showIncorrectOnly = false
+                    },
+
+                    label = {
+                        Text("All Answers")
+                    },
+
+                    colors = FilterChipDefaults
+                        .filterChipColors(
+                            selectedContainerColor =
+                                Color(0xFFFFE2F0),
+
+                            selectedLabelColor = DarkText
+                        )
+                )
+
+                FilterChip(
+                    selected = showIncorrectOnly,
+
+                    onClick = {
+                        showIncorrectOnly = true
+                    },
+
+                    label = {
+                        Text("Incorrect Only")
+                    },
+
+                    colors = FilterChipDefaults
+                        .filterChipColors(
+                            selectedContainerColor =
+                                Color(0xFFFFDADA),
+
+                            selectedLabelColor = Red
+                        )
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // No incorrect answers
+            if (filteredAnswers.isEmpty()) {
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+
+                    shape = RoundedCornerShape(18.dp),
+
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color.White
+                    )
+                ) {
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+
+                        horizontalAlignment =
+                            Alignment.CenterHorizontally
+                    ) {
+
+                        Icon(
+                            imageVector =
+                                Icons.Rounded.CheckCircle,
+
+                            contentDescription = null,
+                            tint = Green,
+                            modifier = Modifier.size(50.dp)
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+
+                        Text(
+                            text = "No Incorrect Answers!",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkGreen
+                        )
+
+                        Spacer(Modifier.height(8.dp))
+
+                        Text(
+                            text = "Great job! You answered every question correctly.",
+                            fontSize = 14.sp,
+                            color = DarkText,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+            } else {
+
+                // Display individual answers
+                filteredAnswers.forEach { indexedAnswer ->
+
+                    AnswerReviewCard(
+                        questionNumber =
+                            indexedAnswer.index + 1,
+
+                        answerReview =
+                            indexedAnswer.value
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+        }
+
+        // ------------------------------------
+        // RETRY QUIZ BUTTON
+        // ------------------------------------
+
         Button(
             onClick = onRetry,
 
@@ -479,7 +744,10 @@ private fun ResultContent(
 
         Spacer(Modifier.height(12.dp))
 
-        // Return to Home
+        // ------------------------------------
+        // RETURN TO HOME
+        // ------------------------------------
+
         OutlinedButton(
             onClick = onHome,
 
@@ -514,6 +782,170 @@ private fun ResultContent(
         }
 
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+// ------------------------------------
+// ANSWER REVIEW CARD
+// ------------------------------------
+
+@Composable
+private fun AnswerReviewCard(
+    questionNumber: Int,
+    answerReview: QuizAnswerReview
+) {
+
+    // Select colour based on answer correctness
+    val answerColor = if (answerReview.isCorrect) {
+        DarkGreen
+    } else {
+        Red
+    }
+
+    val answerBackground = if (answerReview.isCorrect) {
+        Color(0xFFE1FFF0)
+    } else {
+        Color(0xFFFFE5E5)
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+
+        shape = RoundedCornerShape(18.dp),
+
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 3.dp
+        )
+    ) {
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp)
+        ) {
+
+            // Question number and correctness
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+
+                verticalAlignment =
+                    Alignment.CenterVertically
+            ) {
+
+                Text(
+                    text = "Question $questionNumber",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Pink,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Icon(
+                    imageVector =
+                        if (answerReview.isCorrect) {
+
+                            Icons.Rounded.CheckCircle
+
+                        } else {
+
+                            Icons.Rounded.Cancel
+                        },
+
+                    contentDescription = null,
+                    tint = answerColor,
+                    modifier = Modifier.size(24.dp)
+                )
+
+                Spacer(Modifier.width(6.dp))
+
+                Text(
+                    text = if (answerReview.isCorrect) {
+                        "Correct"
+                    } else {
+                        "Incorrect"
+                    },
+
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = answerColor
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // Original question
+            Text(
+                text = answerReview.question,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = DarkText,
+                lineHeight = 25.sp
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            // User's selected answer
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        color = answerBackground,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    .padding(14.dp)
+            ) {
+
+                Text(
+                    text = "Your Answer",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = answerColor
+                )
+
+                Spacer(Modifier.height(6.dp))
+
+                Text(
+                    text = answerReview.selectedAnswer,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = DarkText
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Correct answer
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        color = Color(0xFFE1FFF0),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    .padding(14.dp)
+            ) {
+
+                Text(
+                    text = "Correct Answer",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DarkGreen
+                )
+
+                Spacer(Modifier.height(6.dp))
+
+                Text(
+                    text = answerReview.correctAnswer,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = DarkText
+                )
+            }
+        }
     }
 }
 
@@ -572,7 +1004,7 @@ private fun ResultSummaryCard(
 }
 
 // ------------------------------------
-// JETPACK COMPOSE PREVIEW
+// RESULT SCREEN PREVIEW
 // ------------------------------------
 
 @Preview(
@@ -587,14 +1019,92 @@ private fun ResultScreenPreview() {
 
         ResultContent(
             category = "Programming",
-            score = 8,
-            totalQuestions = 10,
+            score = 1,
+            totalQuestions = 2,
+
+            answerReviews = listOf(
+
+                QuizAnswerReview(
+                    question =
+                        "Which keyword defines a function in Python?",
+
+                    selectedAnswer = "def",
+                    correctAnswer = "def",
+                    isCorrect = true
+                ),
+
+                QuizAnswerReview(
+                    question =
+                        "Which data type represents True or False?",
+
+                    selectedAnswer = "String",
+                    correctAnswer = "Boolean",
+                    isCorrect = false
+                )
+            ),
+
             isSaving = false,
             isSaved = true,
             errorMessage = null,
             onSaveRetry = {},
             onRetry = {},
             onHome = {}
+        )
+    }
+}
+
+// ------------------------------------
+// CORRECT ANSWER CARD PREVIEW
+// ------------------------------------
+
+@Preview(
+    name = "Correct Answer Review",
+    showBackground = true
+)
+@Composable
+private fun CorrectAnswerReviewPreview() {
+
+    MaterialTheme {
+
+        AnswerReviewCard(
+            questionNumber = 1,
+
+            answerReview = QuizAnswerReview(
+                question =
+                    "Which keyword defines a function in Python?",
+
+                selectedAnswer = "def",
+                correctAnswer = "def",
+                isCorrect = true
+            )
+        )
+    }
+}
+
+// ------------------------------------
+// INCORRECT ANSWER CARD PREVIEW
+// ------------------------------------
+
+@Preview(
+    name = "Incorrect Answer Review",
+    showBackground = true
+)
+@Composable
+private fun IncorrectAnswerReviewPreview() {
+
+    MaterialTheme {
+
+        AnswerReviewCard(
+            questionNumber = 2,
+
+            answerReview = QuizAnswerReview(
+                question =
+                    "Which data type represents True or False?",
+
+                selectedAnswer = "String",
+                correctAnswer = "Boolean",
+                isCorrect = false
+            )
         )
     }
 }
