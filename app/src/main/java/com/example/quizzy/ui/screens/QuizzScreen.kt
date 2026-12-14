@@ -1,6 +1,7 @@
 
 package com.example.quizzy.ui.screens
 
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -17,12 +18,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlin.random.Random
 
 // Screen colours
 private val Pink = Color(0xFFFF4FA3)
@@ -84,12 +87,25 @@ fun QuizzScreen(
     }
 
     // Retry state
-    var retryCount by remember(categoryId) {
+    var retryCount by rememberSaveable(categoryId) {
         mutableIntStateOf(0)
     }
 
+    // ------------------------------------
+    // RANDOM QUESTION ORDER
+    // ------------------------------------
+
+    // Create a random seed for each quiz attempt
+    // Preserve the seed during screen recreation
+    val randomSeed = rememberSaveable(
+        categoryId,
+        retryCount
+    ) {
+        Random.nextInt()
+    }
+
     // Retrieve questions from Firestore
-    DisposableEffect(db, categoryId, retryCount) {
+    DisposableEffect(db, categoryId, retryCount, randomSeed) {
 
         var isActive = true
 
@@ -154,6 +170,9 @@ fun QuizzScreen(
                                 .thenBy { it.id }
                         )
 
+                        // Randomise the question order
+                        .shuffled(Random(randomSeed))
+
                     isLoading = false
                     errorMessage = null
                 }
@@ -209,6 +228,23 @@ private fun QuizContent(
     onBack: () -> Unit,
     onQuizCompleted: (Int, Int) -> Unit
 ) {
+
+    // ------------------------------------
+    // MOBILE FEATURE - HAPTIC FEEDBACK
+    // ------------------------------------
+
+    // Access the current Android View
+    val view = LocalView.current
+
+    // Provide short vibration feedback
+    val playHapticFeedback: () -> Unit = {
+
+        view.performHapticFeedback(
+            HapticFeedbackConstants.VIRTUAL_KEY
+        )
+
+        Unit
+    }
 
     // Current question position
     var currentQuestionIndex by rememberSaveable {
@@ -592,7 +628,14 @@ private fun QuizContent(
                         enabled = !quizCompleted,
 
                         onClick = {
-                            selectedAnswer = index
+
+                            if (selectedAnswer != index) {
+
+                                selectedAnswer = index
+
+                                // Vibrate when selecting an answer
+                                playHapticFeedback()
+                            }
                         }
                     )
 
@@ -610,6 +653,9 @@ private fun QuizContent(
                             selectedAnswer in
                             currentQuestion.options.indices
                         ) {
+
+                            // Mobile haptic feedback
+                            playHapticFeedback()
 
                             // Check whether answer is correct
                             val updatedScore =
